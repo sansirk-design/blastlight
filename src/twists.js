@@ -1,0 +1,46 @@
+// The one feature that sets each track apart, made visible: magnets, currents, geysers, crosswinds and shade. Their rules are in sim.js (`twists` and `feel`).
+import * as THREE from 'three';
+import { mergeGeometries, box, tube, M } from './kit.js';
+import { TUNE } from './sim.js';
+import { GL_NOISE } from './world.js';
+const V3 = THREE.Vector3;
+
+export function buildTwists(root, frame, track, race) {
+  const time = { value: 0 }, near = [], all = new THREE.Group(); root.add(all);
+  const add = (q, s, reach) => { q.visible = false; all.add(q); near.push({ q, s, reach }); return q; };
+  const light = (vertexShader, fragmentShader, uniforms = {}, o = {}) => new THREE.ShaderMaterial({ uniforms: { time, ...uniforms }, vertexShader, fragmentShader, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, ...o });
+  const tick = [];
+
+  // ---- magnets: a coil on a boom beside the lane, with rings of light running into it
+  if (race.magnets.length) {
+    const Y = '#c9922e', DK = '#2a3036', ST = '#717b84', plate = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: .75, roughness: .48 });
+    const coil = mergeGeometries([tube(8.6, 8.6, 2.2, DK, M(0, 0, 0), 32), tube(6.9, 7.6, 3.4, Y, M(0, 0, -.6), 32), tube(4.2, 4.2, 4.4, ST, M(0, 0, -.4), 24), tube(2.2, 3.4, 9, DK, M(0, 0, -6), 16), ...Array.from({ length: 8 }, (_, k) => { const a = k / 8 * 6.283; return box(1.5, 2.6, 4.2, k % 2 ? Y : DK, M(Math.cos(a) * 8.2, Math.sin(a) * 8.2, -.4, 0, 0, a - Math.PI / 2)); }), ...[-1, 1].flatMap(k => [box(1.1, 1.1, 46, ST, M(k * 2.6, 0, -32)), ...Array.from({ length: 7 }, (_, i) => box(.5, .5, 7.6, DK, M(0, 0, -13 - i * 6, 0, k * .78, 0)))])]);
+    for (const m of race.magnets) { const d = track.radius(m.s) + 9, g = new THREE.Group(), lamp = new THREE.MeshBasicMaterial({ fog: false }), pull = { value: 0 }; frame(m.s, m.dx * d, m.dy * d, g.matrix); const e = g.matrix.elements, x = new V3(e[0], e[1], e[2]), y = new V3(e[4], e[5], e[6]), pos = new V3(e[12], e[13], e[14]), to = x.multiplyScalar(-m.dx).addScaledVector(y, -m.dy).normalize();
+      g.quaternion.setFromUnitVectors(new V3(0, 0, 1), to); g.position.copy(pos); const body = new THREE.Mesh(coil, plate); body.castShadow = body.receiveShadow = true; g.add(body, new THREE.Mesh(new THREE.TorusGeometry(5.7, .32, 8, 40).translate(0, 0, 1.5), lamp));
+      const len = d + 4, cone = new THREE.CylinderGeometry(15, 5.5, len, 40, 1, true).rotateX(Math.PI / 2).translate(0, 0, len / 2 + 1);
+      g.add(new THREE.Mesh(cone, light('varying float v; varying vec3 N,P; void main(){ v=uv.y; vec4 w=modelMatrix*vec4(position,1.); P=w.xyz; N=mat3(modelMatrix)*normal; gl_Position=projectionMatrix*viewMatrix*w; }', 'varying float v; varying vec3 N,P; uniform float time,pull; void main(){ float ring=pow(fract(v*3.5+time*1.9),9.), d=distance(P,cameraPosition); gl_FragColor=vec4(vec3(.50,.28,1.5)*(ring*.95+.035)*pull*smoothstep(1.,.75,v)*smoothstep(4.,26.,d),1.); }', { pull })));
+      add(g, m.s, 900); tick.push(now => { const k = now.pull(m); pull.value = k; lamp.color.setRGB(.6 + 2 * k, .4 + 1.1 * k, 1.2 + 4 * k); }); } }
+
+  // ---- currents: a tube of moving light to fly inside
+  for (const q of race.streams) { const col = track.section(q.a).pipe ? [.02, .50, 1.55] : [.10, .95, 1.5], n = Math.round((q.b - q.a) / 9), K = 14, p = [], uv = [], nr = [], ix = [], v = new V3(), m = new THREE.Matrix4();
+    for (let i = 0; i <= n; i++) { const s = q.a + (q.b - q.a) * i / n, c = race.streamAt(q, s); frame(s, 0, 0, m); for (let k = 0; k <= K; k++) { const a = k / K * 6.283, x = Math.cos(a), y = Math.sin(a), R = TUNE.streamR * Math.min(1, .25 + Math.min(i, n - i) * .25); p.push(...v.set(c[0] + x * R, c[1] + y * R, 0).applyMatrix4(m).toArray()); nr.push(...v.set(x, y, 0).transformDirection(m).toArray()); uv.push(k / K, s); if (i < n && k < K) { const o = i * (K + 1) + k; ix.push(o, o + 1, o + K + 1, o + 1, o + K + 2, o + K + 1); } } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nr, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix);
+    add(new THREE.Mesh(g, light('varying vec2 q; varying vec3 N,P; void main(){ q=uv; N=normal; P=position; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }', `varying vec2 q; varying vec3 N,P; uniform float time; uniform vec3 col; ${GL_NOISE} void main(){ vec3 V=cameraPosition-P; float d=length(V), a=q.x*6.28318+q.y*.03, e=1.-abs(dot(normalize(N),V/d)); float w=n(vec3(cos(a)*2.6,sin(a)*2.6,q.y*.045-time*9.)), f=smoothstep(.52,.74,w); gl_FragColor=vec4(col*(.75+1.1*f*f),(f*.62+.07+.34*e*e*e)*smoothstep(7.,34.,d)*smoothstep(900.,600.,d)); }`, { col: { value: new V3(...col) } }, { blending: THREE.NormalBlending })), (q.a + q.b) / 2, 900); }
+
+  // ---- geysers that burst through the lane. `burst` runs from 0 to 1 as one erupts.
+  if (race.plumes.length) { const g = mergeGeometries([[3.2, 1.2, 205, 32], [1.4, .7, 130, 20]].map(([a, b, h, k]) => { const l = new THREE.LatheGeometry(Array.from({ length: 22 }, (_, i) => new THREE.Vector2(a * 1.5 + b * 15 * (i / 21) ** 1.1, i / 21 * h)), k); return l; }));
+    const ventG = new THREE.TorusGeometry(TUNE.plumeR, .35, 6, 40).rotateX(Math.PI / 2).translate(0, 40, 0); // a ring of light at the bottom of the lane
+    for (const p of race.plumes) { const burst = { value: 0 }, k = { value: p.ph }, q = new THREE.Mesh(g, light('varying vec2 q; varying vec3 N,P; void main(){ q=uv; vec4 w=modelMatrix*vec4(position,1.); N=normalize(mat3(modelMatrix)*normal); P=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }', `varying vec2 q; varying vec3 N,P; uniform float time,burst,k; ${GL_NOISE} void main(){ float a=q.x*6.28318, y=q.y; vec3 p=vec3(cos(a)*1.3,y*6.-time*3.4,sin(a)*1.3+k*9.); float d=n(p*vec3(1.6,.9,1.6))*.6+n(p*vec3(4.,1.7,4.)+4.)*.4, D=distance(cameraPosition,P), f=abs(dot(normalize(N),(cameraPosition-P)/D)), top=.06+.94*burst; float al=smoothstep(.20+.26*y,.60,d)*smoothstep(.05,.7,f)*(1.-smoothstep(top*.7,top,y))*smoothstep(3.,22.,D); gl_FragColor=vec4(mix(vec3(.04,.42,1.25),vec3(.55,.95,1.35),clamp(d*1.5-.35,0.,1.))*(1.25-.5*y),min(1.,al*1.25)); }`, { burst, k }, { blending: THREE.NormalBlending }));
+      q.position.setFromMatrixPosition(frame(p.s, p.x, 0)); q.position.y -= 46; const lamp = new THREE.MeshBasicMaterial({ fog: false }), vent = new THREE.Mesh(ventG, lamp); q.add(vent); add(q, p.s, 1300); tick.push((now, dt) => { const on = now.blows(p), soon = now.blows(p, .5); lamp.color.setRGB(.05 + .15 * soon, .25 + .9 * soon, .5 + 2.2 * soon); burst.value += (on - burst.value) * (1 - Math.exp(-dt * (on > burst.value ? 9 : 3.5))); }); } }
+
+  // ---- crosswinds: streaks of cloud driven across the lane, the way they will push you
+  for (const w of race.gusts) { const n = 260, g = new THREE.PlaneGeometry(1, 1), ms = [], at = new Float32Array(n * 2); const q = new THREE.InstancedMesh(g, light(`attribute vec2 at; varying vec2 q; varying float f; uniform float time; void main(){ q=uv; float x=mod(at.x*96.+time*${(w.dir * 74).toFixed(1)}*(.8+at.y*.5),96.)-48.; f=smoothstep(48.,30.,abs(x)); vec4 p=modelMatrix*instanceMatrix*vec4(x+position.x*(13.+at.y*15.),position.y*(.34+at.y*.5),0.,1.); vec4 e=viewMatrix*p; f*=smoothstep(8.,40.,-e.z)*smoothstep(620.,380.,-e.z); gl_Position=projectionMatrix*e; }`, `varying vec2 q; varying float f; void main(){ float l=${w.dir > 0 ? 'q.x' : '1.-q.x'}; gl_FragColor=vec4(vec3(.66,.80,1.15)*1.15*f*l*l*smoothstep(1.,.85,l)*(1.-abs(q.y*2.-1.)),1.); }`), n);
+    for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, d = Math.sqrt(Math.random()); q.setMatrixAt(i, frame(w.a + Math.random() * (w.b - w.a), 0, Math.sin(a) * d * 34, new THREE.Matrix4())); at[i * 2] = Math.random(); at[i * 2 + 1] = Math.random(); } g.setAttribute('at', new THREE.InstancedBufferAttribute(at, 2)); q.frustumCulled = false; add(q, (w.a + w.b) / 2, 700); }
+
+  // ---- shade: blue hoops to fly through, each group under its own dark sail
+  if (race.shades.length) { const hoop = new THREE.TorusGeometry(TUNE.shadeR, .17, 6, 36), blue = new THREE.MeshBasicMaterial({ color: new THREE.Color(.10, .62, 2.1), fog: false }), sail = new THREE.CylinderGeometry(1, 1, .5, 6).rotateY(Math.PI / 6), cloth = new THREE.MeshStandardMaterial({ color: '#141b26', metalness: .55, roughness: .42 }), edge = new THREE.TorusGeometry(1, .012, 5, 6).rotateX(Math.PI / 2);
+    for (const h of race.shades) { const g = new THREE.Group(), ms = [], put = (geo, mat, list) => { const q = new THREE.InstancedMesh(geo, mat, list.length); list.forEach((m, i) => q.setMatrixAt(i, m)); q.computeBoundingSphere(); g.add(q); return q; }; for (let s = h.a; s <= h.b + 1; s += 34) ms.push(frame(s, h.x, h.y, new THREE.Matrix4())); put(hoop, blue, ms);
+      const top = [-58, 0, 58].map(d => frame((h.a + h.b) / 2 + d, h.x, track.radius(h.a) + 9, new THREE.Matrix4()).multiply(new THREE.Matrix4().makeScale(33, 1, 33))); put(sail, cloth, top).castShadow = true; put(edge, blue, top); add(g, (h.a + h.b) / 2, 1100); } }
+
+  return (s, dt, now) => { time.value = (time.value + dt) % 600; for (const { q, s: at, reach } of near) q.visible = Math.abs(track.delta(at, s)) < reach; for (const f of tick) f(now, dt); };
+}

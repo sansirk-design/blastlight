@@ -1,0 +1,27 @@
+.DS_Store
+art-refs/
+dist/
+node_modules/
+# only the parts of three.js the game uses
+vendor/three/*
+!vendor/three/LICENSE
+!vendor/three/package.json
+!vendor/three/build/
+vendor/three/build/*
+!vendor/three/build/three.module.js
+!vendor/three/build/three.core.js
+!vendor/three/examples/
+vendor/three/examples/*
+!vendor/three/examples/jsm/
+vendor/three/examples/jsm/*
+!vendor/three/examples/jsm/postprocessing/
+vendor/three/examples/jsm/postprocessing/*
+!vendor/three/examples/jsm/postprocessing/Pass.js
+!vendor/three/examples/jsm/postprocessing/UnrealBloomPass.js
+!vendor/three/examples/jsm/shaders/
+vendor/three/examples/jsm/shaders/*
+!vendor/three/examples/jsm/shaders/CopyShader.js
+!vendor/three/examples/jsm/shaders/LuminosityHighPassShader.js
+!vendor/three/examples/jsm/utils/
+vendor/three/examples/jsm/utils/*
+!vendor/three/examples/jsm/utils/BufferGeometryUtils.js

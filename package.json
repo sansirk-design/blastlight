@@ -1,0 +1,9 @@
+{
+  "name": "blastlight",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node test/race.mjs",
+    "build": "node --expose-internals tools/build.mjs"
+  }
+}
