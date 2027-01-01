@@ -1,3 +1,5 @@
+![Blastlight: a teal and yellow racing ship blasting past molten rings](art/thumbnail.jpg)
+
 # Blastlight
 A browser space racer: three laps against seven rivals, on five tracks: Breaker's Yard (an orbital shipbreaking yard), Meridian (through and along a city-ship), Hoarfrost (an ice moon), Ninth City (a city at night, in rain and above the cloud) and Helion (a power station skimming a star).
 
