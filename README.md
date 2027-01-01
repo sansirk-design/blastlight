@@ -7,7 +7,7 @@ Made by Smixy.
 
 **[Play it in your browser](https://sansirk-design.github.io/blastlight/)** on a computer with a keyboard.
 
-**Flashing lights:** the game has bright, fast-moving lights. In Ninth City the street lights can flicker quickly as you race past.
+**Flashing lights:** the game has bright, fast-moving lights. Lights and light rings rush past quickly on every track, most of all in Meridian's core tunnel.
 
 **To run it on your computer:** download this repo, run `python3 -m http.server 8125` inside it, then open http://localhost:8125. Nothing needs installing.
 

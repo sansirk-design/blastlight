@@ -1,4 +1,5 @@
 // Breaker's Yard: dead freighters, loose scrap and a live smelter, in orbit around a ringed giant.
+import { NEAR_DIM } from './common.js';
 import * as THREE from 'three';
 import { mergeGeometries, box, tube, loft, greebles, dress, rock, crate, BOXES, M, rng, B, T, strut, truss, cable, extrude, poly, lathe } from './kit.js';
 import { bake, surface } from './surfaces.js';
@@ -66,7 +67,8 @@ export function buildYard(S, root, track, race) {
   // ---- running lights: the "tube" you fly in, drawn as four lines of lamps
   { const col = { smelt: new THREE.Color(2.4, .28, .03), rocks: new THREE.Color(.5, 2.6, 2.5), open: new THREE.Color(3.2, 2.9, 2.2) }, lights = [], tint = [];
     for (let s = 0; s < L; s += 38) { const c = track.section(s); if (c.hull) continue; const f = frame(s), d = track.radius(s) + 1.5; for (const a of [.62, Math.PI - .62, Math.PI + .62, -.62]) { lights.push(f.clone().multiply(M(Math.cos(a) * d, Math.sin(a) * d, 0, 0, 0, a - Math.PI / 2))); tint.push(c.smelt ? col.smelt : c.rocks ? col.rocks : col.open); } }
-    const lm = I(bars(.35, .25, 5), new THREE.MeshBasicMaterial({ fog: false }), lights, false); tint.forEach((c, i) => lm.setColorAt(i, c));
+    const lampM = new THREE.MeshBasicMaterial({ fog: false }); lampM.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>\n { vec4 v=mvPosition; vColor.rgb*=${NEAR_DIM}; }`); };
+    const lm = I(bars(.35, .25, 5), lampM, lights, false); tint.forEach((c, i) => lm.setColorAt(i, c));
     runs(mergeGeometries([B(.75, .45, 6.2, STEEL, M(0, .42, 0)), B(.12, .5, 5.6, DK, M(-.34, .1, 0)), B(.12, .5, 5.6, DK, M(.34, .1, 0)), T(.14, .14, 2.2, STEEL, M(0, 1.5, 1.6, Math.PI / 2), 8), T(.9, .9, 2.6, YEL, M(0, 3.1, 1.6), 14), T(.96, .96, .3, DK, M(0, 3.1, 1.0), 14), T(.4, .7, .8, DK, M(0, 3.1, 3.2), 12), T(.05, .05, 2.8, STEEL, M(0, 5.2, 1.6, Math.PI / 2), 5)]), wreck, lights, 32, false, 420); }
 
   // ---- gantry cranes straddling the open stretches, each carrying a container

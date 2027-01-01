@@ -4,6 +4,8 @@ import { mergeGeometries, box, tube, loft, M } from './kit.js';
 import { SUN } from './world.js';
 const V3 = THREE.Vector3;
 export const glowMat = (r, g, b, o = {}) => new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b), fog: false, ...o });
+// Lane lamps fade as they reach the camera. At full speed about nine rows pass each second, and at full brightness each one would flash the whole screen.
+export const NEAR_DIM = '(.06+.94*smoothstep(22.,105.,-v.z))';
 export const spoke = (t, d, z = 0) => M(Math.cos(t) * d, Math.sin(t) * d, z, 0, 0, t - Math.PI / 2);
 export const ringOf = (n, fn) => Array.from({ length: n }, (_, k) => fn((k + .5) / n * Math.PI * 2, k)).flat().filter(Boolean);
 export const stations = (a, b, step) => { const n = Math.max(1, Math.round((b - a) / step)); return Array.from({ length: n }, (_, i) => a + (i + .5) * (b - a) / n); };
@@ -20,7 +22,7 @@ export function base(S, root, track, race, far) {
   const mesh = (geo, mat, { shadow = true, range = 0 } = {}) => { const q = new THREE.Mesh(geo, mat); q.castShadow = shadow; q.receiveShadow = true; geo.computeBoundingSphere(); into.add(q); if (range) ranged.push([{ get visible() { return q.visible; }, set visible(v) { q.visible = v; }, boundingSphere: geo.boundingSphere }, range]); return q; };
   const only = (kind, fn) => parts.filter(p => p.c[kind]).forEach(p => { into = p; fn(p.c, p.c.a * L, p.c.b * L, p); into = always; });
   // Lamps down the four corners of the lane, with pulses running forward.
-  const flow = new THREE.ShaderMaterial({ uniforms: { time }, vertexShader: 'attribute float along; varying vec3 c; uniform float time; void main(){ float k=pow(fract(along/360.+time*.9),7.); c=instanceColor*(.5+2.4*k); gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.); }', fragmentShader: 'varying vec3 c; void main(){ gl_FragColor=vec4(c,1.); }' });
+  const flow = new THREE.ShaderMaterial({ uniforms: { time }, vertexShader: `attribute float along; varying vec3 c; uniform float time; void main(){ float k=pow(fract(along/360.+time*.9),7.); vec4 v=modelViewMatrix*instanceMatrix*vec4(position,1.); c=instanceColor*(.5+2.4*k)*${NEAR_DIM}; gl_Position=projectionMatrix*v; }`, fragmentShader: 'varying vec3 c; void main(){ gl_FragColor=vec4(c,1.); }' });
   const guides = (colors, post, mat) => { for (const p of parts) { const c = p.c, k = Object.keys(colors).find(q => c[q]); if (!k) continue; into = p; const ms = [], al = [], bar = new THREE.BoxGeometry(.4, .25, 6); for (let s = c.a * L + 12; s < c.b * L - 6; s += 38) { const f = frame(s), d = track.radius(s) + 1.5; for (const a of [.62, Math.PI - .62, Math.PI + .62, -.62]) { ms.push(f.clone().multiply(spoke(a, d))); al.push(L - s); } }
       bar.setAttribute('along', new THREE.InstancedBufferAttribute(new Float32Array(al), 1)); const col = new THREE.Color(...colors[k]); I(bar, flow, ms, { shadow: false, tint: () => col }); I(post, mat, ms, { shadow: false, n: 32, range: 520 }); } into = always; };
   // Anything orange with red beacons can be hit, as on every track.

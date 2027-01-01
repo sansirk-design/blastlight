@@ -1,4 +1,5 @@
 // Meridian: a city-ship under way. Launch bay, coolant pipe, garden drum, reactor hall, outer hull, cargo hall.
+import { NEAR_DIM } from './common.js';
 import * as THREE from 'three';
 import { mergeGeometries, box, tube, loft, greebles, dress, wearMaps, fbm, crate, BOXES, M, rng } from './kit.js';
 import { bake, surface, groundShadow, leafCard } from './surfaces.js';
@@ -53,7 +54,7 @@ export function buildArk(S, root, track, race) {
   const ringOf = (n, fn) => Array.from({ length: n }, (_, k) => fn((k + .5) / n * Math.PI * 2, k)).flat().filter(Boolean), spoke = (t, d, z = 0) => M(Math.cos(t) * d, Math.sin(t) * d, z, 0, 0, t - Math.PI / 2);
 
   // Guide lights: pulses run forward along the course.
-  const flow = new THREE.ShaderMaterial({ uniforms: { time }, vertexShader: 'attribute float along; varying vec3 c; uniform float time; void main(){ float k=pow(fract(along/360.+time*.9),7.); c=instanceColor*(.5+2.4*k); gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.); }', fragmentShader: 'varying vec3 c; void main(){ gl_FragColor=vec4(c,1.); }' });
+  const flow = new THREE.ShaderMaterial({ uniforms: { time }, vertexShader: `attribute float along; varying vec3 c; uniform float time; void main(){ float k=pow(fract(along/360.+time*.9),7.); vec4 v=modelViewMatrix*instanceMatrix*vec4(position,1.); c=instanceColor*(.5+2.4*k)*${NEAR_DIM}; gl_Position=projectionMatrix*v; }`, fragmentShader: 'varying vec3 c; void main(){ gl_FragColor=vec4(c,1.); }' });
   const guides = (list, geo, color) => { if (!list.length) return; const g = geo.clone(); g.setAttribute('along', new THREE.InstancedBufferAttribute(new Float32Array(list.map(q => L - q[0])), 1)); const q = I(g, flow, list.map(v => v[1]), false), c = new THREE.Color(...color); list.forEach((_, i) => q.setColorAt(i, c)); };
 
   // A thick collar at every doorway hides the join between one space and the next.
