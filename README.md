@@ -5,6 +5,10 @@ A browser space racer: three laps against seven rivals, on five tracks: Breaker'
 
 Made by Smixy.
 
+**[Play it in your browser](https://sansirk-design.github.io/blastlight/)** on a computer with a keyboard.
+
+**Flashing lights:** the game has bright, fast-moving lights. In Ninth City the street lights can flicker quickly as you race past.
+
 **To run it on your computer:** download this repo, run `python3 -m http.server 8125` inside it, then open http://localhost:8125. Nothing needs installing.
 
 **Controls:** see How to play on the main menu.
