@@ -22,6 +22,7 @@ Made by Smixy.
 - `src/common.js`: what the three newer tracks share. Placing things along the course, drawing only what is near, lamps, hazards, drifting motes, and light that changes from section to section (each track's `ZONES`)
 - `src/frost.js`: Hoarfrost. The ground is one height field shaped around the course; the Blue Vault is a cave with openings to the sky
 - `src/city.js`: Ninth City. Towers light their own windows in the shader; `CLOUD` is the height of the cloud the course climbs through
+- `src/clouds.js`: the sea of cloud above Ninth City. Its shape and moon shadows are painted once at load, and it opens around the course where the ship passes through
 - `src/helion.js`: Helion. The star, the mirrors, the heat shield, the captured flare and the collector
 - `src/surfaces.js`: detailed surfaces for every track (clean and wrecked plating, ice, concrete, solar cells, asteroid rock, deck, containers, building fronts, town map), painted on the graphics card at load, plus how lamps light them and the soft shadows under objects
 - `src/quality.js`: keeps the game at 60 frames a second. If the graphics card falls behind it lowers resolution, edge smoothing, motion blur and far detail step by step, and raises them again when there is room
