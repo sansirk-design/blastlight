@@ -6,8 +6,8 @@ const VS = `varying vec2 v; void main(){ v=uv; gl_Position=vec4(position.xy,1.,1
 export class Post {
   constructor(renderer) { this.r = renderer; const o = { type: THREE.HalfFloatType };
     this.scene = new THREE.WebGLRenderTarget(4, 4, { ...o, samples: 4, depthTexture: new THREE.DepthTexture(4, 4, THREE.FloatType) }); this.mb = new THREE.WebGLRenderTarget(4, 4, { ...o, depthBuffer: false });
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), .66, .7, 1.0); this.prev = new THREE.Matrix4(); this.vp = new THREE.Matrix4(); this.reset = true;
-    this.aoA = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false }); this.aoB = this.aoA.clone(); this.aoStrength = 1;
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), .561, .7, 1.0); this.prev = new THREE.Matrix4(); this.vp = new THREE.Matrix4(); this.reset = true;
+    this.aoA = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false }); this.aoB = this.aoA.clone(); this.aoStrength = 1.1;
     const DEPTH = `varying vec2 v; uniform sampler2D d; uniform vec2 nf,px; float lin(float z){ return nf.x*nf.y/(nf.y-z*(nf.y-nf.x)); }`;
     this.ao = new FullScreenQuad(new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { d: { value: null }, nf: { value: new THREE.Vector2() }, px: { value: new THREE.Vector2() }, tanv: { value: new THREE.Vector2() } }, vertexShader: VS,
       fragmentShader: DEPTH + `uniform vec2 tanv; vec3 pos(vec2 u){ float z=lin(texture2D(d,u).x); return vec3((u*2.-1.)*tanv*z,-z); }
@@ -21,7 +21,7 @@ export class Post {
       fragmentShader: DEPTH + `uniform sampler2D a; void main(){ float c=lin(texture2D(d,v).x), s=0., n=0.; for(int y=-2;y<=2;y++) for(int x=-2;x<=2;x++){ vec2 u=v+vec2(x,y)*px; float w=exp(-abs(lin(texture2D(d,u).x)-c)/(c*.02+.05)); s+=texture2D(a,u).r*w; n+=w; } gl_FragColor=vec4(s/n); }` }));
     this.blur = new FullScreenQuad(new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { c: { value: null }, d: { value: null }, inv: { value: new THREE.Matrix4() }, prev: { value: this.prev }, nf: { value: new THREE.Vector2() }, amt: { value: 1 }, t: { value: 0 }, ao: { value: null }, aos: { value: 1 }, taps: { value: 12 } }, vertexShader: VS,
       fragmentShader: `varying vec2 v; uniform sampler2D c,d,ao; uniform mat4 inv,prev; uniform vec2 nf; uniform float amt,t,aos,taps;
-        vec4 shade(vec2 u){ vec4 x=texture2D(c,u); float o=mix(1.,texture2D(ao,u).r,aos*(1.-smoothstep(.7,2.2,max(x.r,max(x.g,x.b))))); return vec4(x.rgb*o,1.); } // lamps and flames stay bright
+        vec4 shade(vec2 u){ vec4 x=texture2D(c,u); float o=max(0.,mix(1.,texture2D(ao,u).r,aos*(1.-smoothstep(.7,2.2,max(x.r,max(x.g,x.b)))))); return vec4(x.rgb*o,1.); } // lamps and flames stay bright
         float lin(float z){ return nf.x*nf.y/(nf.y-z*(nf.y-nf.x)); }
         void main(){ float z=texture2D(d,v).x, dist=lin(z); vec4 w=inv*vec4(v*2.-1.,z*2.-1.,1.); w/=w.w; vec4 p=prev*w; vec2 vel=p.w>0.?(v-(p.xy/p.w*.5+.5))*amt:vec2(0.);
           float keep=smoothstep(24.,48.,dist); vel*=keep; float l=length(vel); vel*=min(1.,.055/max(l,1e-5));
